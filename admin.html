@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>영래 — 관리자</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --cream: #F5F1EA; --dark: #1a1612; --green: #1D9E75; --green-mid: #5DCAA5;
+      --green-light: #D6EDD0; --border: #ddd8ce; --card: #ffffff;
+      --muted: #7a7060; --subtle: #9a9080; --hover: #ede8e0;
+      --sidebar: #111109; --sidebar-w: 220px;
+    }
+    body { font-family: 'DM Sans', sans-serif; background: var(--cream); color: var(--dark); }
+    .login-wrap { min-height:100vh; display:flex; align-items:center; justify-content:center; }
+    .login-card { background:var(--card); border:0.5px solid var(--border); border-radius:8px; padding:36px 32px; width:340px; }
+    .login-logo { font-family:'DM Serif Display',serif; font-size:22px; color:var(--dark); margin-bottom:4px; }
+    .login-sub { font-size:12px; color:var(--subtle); margin-bottom:28px; }
+    .login-label { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--subtle); margin-bottom:6px; display:block; font-weight:500; }
+    .login-input { width:100%; padding:10px 12px; font-size:14px; font-family:'DM Sans',sans-serif; border:0.5px solid var(--border); border-radius:3px; background:var(--cream); color:var(--dark); outline:none; transition:border-color .18s; }
+    .login-input:focus { border-color:var(--green); }
+    .login-btn { width:100%; margin-top:16px; padding:12px; background:var(--dark); color:var(--cream); font-size:13px; font-weight:500; border:none; border-radius:3px; cursor:pointer; font-family:'DM Sans',sans-serif; transition:background .18s; }
+    .login-btn:hover { background:var(--green); }
+    .login-error { font-size:12px; color:#A32D2D; margin-top:10px; text-align:center; display:none; }
+    .sb-badge { display:inline-flex; align-items:center; gap:5px; font-size:10px; background:#E1F5EE; color:#0F6E56; border:0.5px solid #9FE1CB; border-radius:4px; padding:3px 8px; margin-left:8px; }
+    .admin-wrap { display:none; min-height:100vh; }
+    .admin-wrap.active { display:flex; }
+    .sidebar { width:var(--sidebar-w); background:var(--sidebar); min-height:100vh; display:flex; flex-direction:column; position:fixed; top:0; left:0; bottom:0; z-index:50; }
+    .sb-logo { padding:24px 20px 20px; border-bottom:0.5px solid #222; }
+    .sb-logo-text { font-family:'DM Serif Display',serif; font-size:16px; color:#e8e0d0; }
+    .sb-logo-sub { font-size:10px; color:#4a4640; letter-spacing:.08em; text-transform:uppercase; margin-top:2px; }
+    .sb-nav { flex:1; padding:12px 0; overflow-y:auto; }
+    .sb-section { font-size:9px; letter-spacing:.12em; text-transform:uppercase; color:#3a3630; padding:12px 20px 4px; }
+    .sb-item { display:flex; align-items:center; gap:10px; padding:9px 20px; font-size:13px; color:#6a6058; cursor:pointer; transition:all .15s; }
+    .sb-item:hover { color:#e8e0d0; background:rgba(255,255,255,.04); }
+    .sb-item.active { color:var(--green-mid); background:rgba(29,158,117,.1); }
+    .sb-item i { font-size:16px; }
+    .sb-bottom { padding:16px 20px; border-top:0.5px solid #222; }
+    .sb-logout { display:flex; align-items:center; gap:8px; font-size:12px; color:#4a4640; cursor:pointer; transition:color .15s; background:none; border:none; font-family:'DM Sans',sans-serif; padding:0; }
+    .sb-logout:hover { color:#e8e0d0; }
+    .main { margin-left:var(--sidebar-w); flex:1; padding:32px 36px; max-width:900px; }
+    .main-header { margin-bottom:28px; }
+    .main-title { font-family:'DM Serif Display',serif; font-size:26px; color:var(--dark); margin-bottom:4px; }
+    .main-sub { font-size:13px; color:var(--subtle); font-weight:300; }
+    .main-header-row { display:flex; align-items:center; gap:12px; }
+    .panel { display:none; }
+    .panel.active { display:block; }
+    .toast { position:fixed; bottom:24px; right:24px; z-index:999; background:var(--dark); color:var(--cream); font-size:13px; padding:12px 20px; border-radius:4px; display:none; align-items:center; gap:8px; }
+    .toast.show { display:flex; animation:slideUp .25s ease; }
+    .toast i { font-size:16px; color:var(--green-mid); }
+    .toast.err { background:#7a1a1a; }
+    @keyframes slideUp { from{transform:translateY(12px);opacity:0} to{transform:translateY(0);opacity:1} }
+    .card { background:var(--card); border:0.5px solid var(--border); border-radius:8px; padding:24px; margin-bottom:16px; }
+    .card-title { font-size:14px; font-weight:500; color:var(--dark); margin-bottom:16px; display:flex; align-items:center; gap:8px; }
+    .card-title i { font-size:16px; color:var(--green); }
+    .field { margin-bottom:14px; }
+    .f-label { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--subtle); margin-bottom:5px; display:block; font-weight:500; }
+    .f-input,.f-textarea,.f-select { width:100%; padding:9px 12px; font-size:13px; font-family:'DM Sans',sans-serif; border:0.5px solid var(--border); border-radius:3px; background:var(--cream); color:var(--dark); outline:none; transition:border-color .18s; appearance:none; }
+    .f-input:focus,.f-textarea:focus,.f-select:focus { border-color:var(--green); }
+    .f-textarea { resize:vertical; min-height:80px; line-height:1.6; }
+    .f-hint { font-size:11px; color:#b0a898; margin-top:4px; }
+    .f-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .img-upload { border:1.5px dashed var(--border); border-radius:6px; padding:28px 20px; text-align:center; cursor:pointer; transition:all .18s; position:relative; }
+    .img-upload:hover { border-color:var(--green); background:#f8fdf9; }
+    .img-upload input[type=file] { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%; }
+    .img-upload i { font-size:28px; color:#c0b8a8; margin-bottom:8px; display:block; }
+    .img-upload-text { font-size:13px; color:var(--subtle); }
+    .img-upload-hint { font-size:11px; color:#c0b8a8; margin-top:4px; }
+    .img-preview { width:100%; max-height:200px; object-fit:cover; border-radius:4px; margin-top:12px; display:none; }
+    .save-btn { display:inline-flex; align-items:center; gap:8px; padding:10px 20px; background:var(--dark); color:var(--cream); font-size:13px; font-weight:500; border:none; border-radius:3px; cursor:pointer; font-family:'DM Sans',sans-serif; transition:background .18s; margin-top:8px; }
+    .save-btn:hover { background:var(--green); }
+    .save-btn i { font-size:14px; }
+    .list-wrap { display:flex; flex-direction:column; gap:8px; margin-bottom:16px; min-height:20px; }
+    .list-item { background:var(--card); border:0.5px solid var(--border); border-radius:6px; padding:14px 16px; display:flex; align-items:center; gap:12px; }
+    .li-info { flex:1; min-width:0; }
+    .li-title { font-size:13px; font-weight:500; color:var(--dark); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .li-sub { font-size:11px; color:var(--subtle); margin-top:2px; }
+    .li-actions { display:flex; gap:6px; flex-shrink:0; }
+    .li-btn { width:30px; height:30px; border-radius:4px; border:0.5px solid var(--border); background:none; cursor:pointer; font-size:14px; color:var(--subtle); display:flex; align-items:center; justify-content:center; transition:all .15s; }
+    .li-btn.del:hover { border-color:#A32D2D; color:#A32D2D; }
+    .li-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+    .dot-green { background:var(--green); }
+    .dot-amber { background:#EF9F27; }
+    .dot-red { background:#E24B4A; }
+    .add-toggle { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:500; color:var(--green); cursor:pointer; background:none; border:none; font-family:'DM Sans',sans-serif; padding:0; margin-bottom:12px; }
+    .add-form { display:none; background:var(--cream); border:0.5px solid var(--border); border-radius:6px; padding:18px; margin-bottom:8px; }
+    .add-form.open { display:block; }
+    .accent-bar { height:3px; border-radius:2px; background:linear-gradient(90deg,var(--green),var(--green-mid)); margin-bottom:24px; }
+    .stat-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:24px; }
+    .stat-card { background:var(--card); border:0.5px solid var(--border); border-radius:6px; padding:16px 18px; }
+    .stat-label { font-size:11px; color:var(--subtle); margin-bottom:6px; }
+    .stat-val { font-family:'DM Serif Display',serif; font-size:28px; color:var(--dark); line-height:1; }
+    .stat-sub { font-size:11px; color:var(--green); margin-top:4px; }
+    .preview-link { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--subtle); border:0.5px solid var(--border); padding:6px 12px; border-radius:2px; cursor:pointer; background:var(--card); transition:all .18s; text-decoration:none; }
+    .preview-link:hover { border-color:var(--green); color:var(--green); }
+    .loading-overlay { position:fixed; inset:0; background:rgba(245,241,234,0.85); display:none; align-items:center; justify-content:center; z-index:999; }
+    .loading-overlay.show { display:flex; }
+    .spinner { width:28px; height:28px; border:2px solid var(--border); border-top-color:var(--green); border-radius:50%; animation:spin .7s linear infinite; }
+    @keyframes spin { to{transform:rotate(360deg)} }
+    .lesson-edit-card { background:var(--cream); border:0.5px solid var(--border); border-radius:6px; padding:16px; margin-bottom:12px; }
+    .empty-msg { font-size:12px; color:#b0a898; padding:4px 0; }
+  </style>
+</head>
+<body>
+
+<div class="login-wrap" id="login-wrap">
+  <div class="login-card">
+    <div class="login-logo">영래 <span class="sb-badge"><i class="ti ti-database" style="font-size:11px"></i>Supabase</span></div>
+    <div class="login-sub">관리자 페이지</div>
+    <label class="login-label">비밀번호</label>
+    <input class="login-input" type="password" id="pw-input" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="login-btn" onclick="doLogin()">로그인</button>
+    <div class="login-error" id="login-error">비밀번호가 올바르지 않습니다.</div>
+    <p style="font-size:11px;color:#c0b8a8;margin-top:16px;text-align:center">기본 비밀번호: admin1234</p>
+  </div>
+</div>
+
+<div class="admin-wrap" id="admin-wrap">
+  <aside class="sidebar">
+    <div class="sb-logo">
+      <div class="sb-logo-text">영래</div>
+      <div class="sb-logo-sub">관리자</div>
+    </div>
+    <nav class="sb-nav">
+      <div class="sb-section">콘텐츠</div>
+      <div class="sb-item active" onclick="gotoPanel('dashboard',this)"><i class="ti ti-layout-dashboard"></i>대시보드</div>
+      <div class="sb-item" onclick="gotoPanel('profile',this)"><i class="ti ti-user-circle"></i>프로필 &amp; 히어로</div>
+      <div class="sb-item" onclick="gotoPanel('music',this)"><i class="ti ti-music"></i>음악 &amp; 음원</div>
+      <div class="sb-item" onclick="gotoPanel('live',this)"><i class="ti ti-calendar-event"></i>공연 일정</div>
+      <div class="sb-item" onclick="gotoPanel('lessons',this)"><i class="ti ti-school"></i>레슨 과정</div>
+      <div class="sb-section">설정</div>
+      <div class="sb-item" onclick="gotoPanel('settings',this)"><i class="ti ti-settings"></i>비밀번호 변경</div>
+    </nav>
+    <div class="sb-bottom">
+      <button class="sb-logout" onclick="doLogout()"><i class="ti ti-logout" style="font-size:15px"></i>로그아웃</button>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <div class="panel active" id="panel-dashboard">
+      <div class="main-header">
+        <div class="main-header-row">
+          <div><div class="main-title">대시보드</div><div class="main-sub">사이트 현황을 한눈에 확인하세요</div></div>
+          <a class="preview-link" href="younglae_site.html" target="_blank"><i class="ti ti-external-link"></i>사이트 미리보기</a>
+        </div>
+      </div>
+      <div class="accent-bar"></div>
+      <div class="stat-grid">
+        <div class="stat-card"><div class="stat-label">등록 음원</div><div class="stat-val" id="stat-music">—</div><div class="stat-sub">참여 음원 + 가이드</div></div>
+        <div class="stat-card"><div class="stat-label">예정 공연</div><div class="stat-val" id="stat-shows">—</div><div class="stat-sub">다가오는 공연</div></div>
+        <div class="stat-card"><div class="stat-label">레슨 과정</div><div class="stat-val" id="stat-lessons">—</div><div class="stat-sub">현재 운영 중</div></div>
+        <div class="stat-card"><div class="stat-label">앨범</div><div class="stat-val" id="stat-albums">—</div><div class="stat-sub">등록된 음반</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><i class="ti ti-checklist"></i>빠른 체크리스트</div>
+        <div style="display:flex;flex-direction:column;gap:10px" id="checklist"><div class="empty-msg">로딩 중...</div></div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-profile">
+      <div class="main-header"><div class="main-title">프로필 &amp; 히어로</div><div class="main-sub">이름, 소개글, 히어로 사진을 수정합니다</div></div>
+      <div class="card">
+        <div class="card-title"><i class="ti ti-id-badge"></i>기본 정보</div>
+        <div class="f-row">
+          <div class="field"><label class="f-label">아티스트 이름</label><input class="f-input" id="p-name" placeholder="영래"></div>
+          <div class="field"><label class="f-label">활동 지역 태그</label><input class="f-input" id="p-location" placeholder="Jazz Bass · Seoul"></div>
+        </div>
+        <div class="field"><label class="f-label">한 줄 정체성</label><input class="f-input" id="p-identity" placeholder="재즈 베이시스트 · 영래"></div>
+        <div class="f-row">
+          <div class="field"><label class="f-label">헤드라인 첫 줄</label><input class="f-input" id="p-headline1" placeholder="Bass는"></div>
+          <div class="field"><label class="f-label">헤드라인 강조 줄</label><input class="f-input" id="p-headline2" placeholder="말이 없다."></div>
+        </div>
+        <div class="field"><label class="f-label">소개글</label><textarea class="f-textarea" id="p-bio"></textarea></div>
+        <button class="save-btn" onclick="saveProfile()"><i class="ti ti-device-floppy"></i>저장</button>
+      </div>
+      <div class="card">
+        <div class="card-title"><i class="ti ti-photo"></i>히어로 사진</div>
+        <div id="hero-current" style="margin-bottom:12px;display:none">
+          <img id="hero-current-img" style="width:100%;max-height:200px;object-fit:cover;border-radius:4px">
+          <div class="f-hint" style="margin-top:6px">현재 저장된 사진</div>
+        </div>
+        <div class="img-upload">
+          <input type="file" accept="image/*" onchange="uploadHeroImage(this)">
+          <i class="ti ti-cloud-upload"></i>
+          <div class="img-upload-text">클릭하거나 사진을 드래그하세요</div>
+          <div class="img-upload-hint">JPG, PNG, WEBP · 세로형 권장 (2:3 비율)</div>
+        </div>
+        <div class="f-hint" style="margin-top:8px" id="hero-status"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><i class="ti ti-brand-instagram"></i>SNS 링크</div>
+        <div class="f-row">
+          <div class="field"><label class="f-label">Instagram</label><input class="f-input" id="sns-instagram" placeholder="https://instagram.com/..."></div>
+          <div class="field"><label class="f-label">YouTube</label><input class="f-input" id="sns-youtube" placeholder="https://youtube.com/..."></div>
+          <div class="field"><label class="f-label">SoundCloud</label><input class="f-input" id="sns-soundcloud" placeholder="https://soundcloud.com/..."></div>
+          <div class="field"><label class="f-label">Spotify</label><input class="f-input" id="sns-spotify" placeholder="https://open.spotify.com/..."></div>
+        </div>
+        <button class="save-btn" onclick="saveSNS()"><i class="ti ti-device-floppy"></i>저장</button>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-music">
+      <div class="main-header"><div class="main-title">음악 &amp; 음원</div><div class="main-sub">참여 음반과 작곡 가이드 음원을 관리합니다</div></div>
+      <div class="card">
+        <div class="card-title"><i class="ti ti-vinyl"></i>참여 음반</div>
+        <div class="list-wrap" id="album-list"><div class="empty-msg">로딩 중...</div></div>
+        <button class="add-toggle" onclick="toggleForm('album-form')"><i class="ti ti-plus"></i>음반 추가</button>
+        <div class="add-form" id="album-form">
+          <div class="f-row">
+            <div class="field"><label class="f-label">음반명</label><input class="f-input" id="al-name" placeholder="Slow Conversations"></div>
+            <div class="field"><label class="f-label">아티스트</label><input class="f-input" id="al-artist" placeholder="Kim Jisoo Quartet"></div>
+            <div class="field"><label class="f-label">연도</label><input class="f-input" id="al-year" type="number" placeholder="2024"></div>
+            <div class="field"><label class="f-label">유형</label><select class="f-select" id="al-type"><option>Album</option><option>EP</option><option>Single</option></select></div>
+          </div>
+          <div class="field"><label class="f-label">역할</label><input class="f-input" id="al-role" placeholder="Bass · Arrangement"></div>
+          <div class="field">
+            <label class="f-label">커버 이미지</label>
+            <div class="img-upload">
+              <input type="file" accept="image/*" onchange="previewLocal(this,'al-cover-preview')">
+              <i class="ti ti-photo"></i>
+              <div class="img-upload-text">앨범 커버 업로드</div>
+            </div>
+            <img class="img-preview" id="al-cover-preview">
+          </div>
+          <button class="save-btn" onclick="addAlbum()"><i class="ti ti-plus"></i>추가</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><i class="ti ti-music"></i>작곡 가이드 음원</div>
+        <div class="list-wrap" id="guide-list"><div class="empty-msg">로딩 중...</div></div>
+        <button class="add-toggle" onclick="toggleForm('guide-form')"><i class="ti ti-plus"></i>가이드 음원 추가</button>
+        <div class="add-form" id="guide-form">
+          <div class="f-row">
+            <div class="field"><label class="f-label">곡 제목</label><input class="f-input" id="gd-title" placeholder="믿음 (Faith) — 가이드"></div>
+            <div class="field"><label class="f-label">EP / 앨범명</label><input class="f-input" id="gd-album" placeholder="잔차 EP"></div>
+            <div class="field"><label class="f-label">장르 태그</label><input class="f-input" id="gd-tag" placeholder="Rock, Jazz"></div>
+            <div class="field"><label class="f-label">재생 시간</label><input class="f-input" id="gd-dur" placeholder="3:28"></div>
+          </div>
+          <div class="field">
+            <label class="f-label">음원 파일 (MP3/WAV)</label>
+            <div class="img-upload">
+              <input type="file" accept="audio/*" onchange="handleAudioSelect(this)">
+              <i class="ti ti-file-music"></i>
+              <div class="img-upload-text">클릭해서 음원 파일 선택</div>
+            </div>
+            <div class="f-hint" id="gd-audio-name"></div>
+          </div>
+          <button class="save-btn" onclick="addGuide()"><i class="ti ti-plus"></i>추가</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-live">
+      <div class="main-header"><div class="main-title">공연 일정</div><div class="main-sub">예정 공연을 추가하거나 삭제합니다</div></div>
+      <div class="card">
+        <div class="card-title"><i class="ti ti-calendar-event"></i>예정 공연</div>
+        <div class="list-wrap" id="show-list"><div class="empty-msg">로딩 중...</div></div>
+        <button class="add-toggle" onclick="toggleForm('show-form')"><i class="ti ti-plus"></i>공연 추가</button>
+        <div class="add-form" id="show-form">
+          <div class="f-row">
+            <div class="field"><label class="f-label">공연명 / 장소</label><input class="f-input" id="sh-venue" placeholder="Jazz Bar OAK — 정기 세션"></div>
+            <div class="field"><label class="f-label">날짜</label><input class="f-input" id="sh-date" type="date"></div>
+            <div class="field"><label class="f-label">시간</label><input class="f-input" id="sh-time" placeholder="PM 8:00"></div>
+            <div class="field"><label class="f-label">지역</label><input class="f-input" id="sh-loc" placeholder="서울 마포구"></div>
+            <div class="field"><label class="f-label">형태 태그</label><input class="f-input" id="sh-tag" placeholder="Jazz Quartet"></div>
+            <div class="field"><label class="f-label">티켓 상태</label><select class="f-select" id="sh-ticket"><option value="buy">티켓 구매</option><option value="free">무료 입장</option><option value="soldout">매진</option></select></div>
+          </div>
+          <div class="field"><label class="f-label">티켓 링크</label><input class="f-input" id="sh-link" placeholder="https://..."></div>
+          <button class="save-btn" onclick="addShow()"><i class="ti ti-plus"></i>추가</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-lessons">
+      <div class="main-header"><div class="main-title">레슨 과정</div><div class="main-sub">레슨 철학과 과정 내용을 수정합니다</div></div>
+      <div class="card">
+        <div class="card-title"><i class="ti ti-quote"></i>레슨 철학</div>
+        <div class="field"><label class="f-label">인용구</label><textarea class="f-textarea" id="les-philosophy"></textarea></div>
+        <button class="save-btn" onclick="saveLessonPhilosophy()"><i class="ti ti-device-floppy"></i>저장</button>
+      </div>
+      <div class="card">
+        <div class="card-title"><i class="ti ti-list"></i>레슨 과정 목록</div>
+        <div id="lesson-courses"><div class="empty-msg">로딩 중...</div></div>
+        <button class="add-toggle" onclick="toggleForm('lesson-form')"><i class="ti ti-plus"></i>과정 추가</button>
+        <div class="add-form" id="lesson-form">
+          <div class="f-row">
+            <div class="field"><label class="f-label">과정명</label><input class="f-input" id="lc-name" placeholder="재즈 베이스"></div>
+            <div class="field"><label class="f-label">수업 시간</label><input class="f-input" id="lc-duration" placeholder="60분"></div>
+            <div class="field"><label class="f-label">방식</label><input class="f-input" id="lc-method" placeholder="대면 / 온라인"></div>
+            <div class="field"><label class="f-label">레벨 태그</label><input class="f-input" id="lc-level" placeholder="중급, Jazz"></div>
+          </div>
+          <div class="field"><label class="f-label">설명</label><textarea class="f-textarea" id="lc-desc" placeholder="과정 설명..."></textarea></div>
+          <button class="save-btn" onclick="addLesson()"><i class="ti ti-plus"></i>추가</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-settings">
+      <div class="main-header"><div class="main-title">설정</div><div class="main-sub">관리자 비밀번호를 변경합니다</div></div>
+      <div class="card" style="max-width:420px">
+        <div class="card-title"><i class="ti ti-lock"></i>비밀번호 변경</div>
+        <div class="field"><label class="f-label">현재 비밀번호</label><input class="f-input" type="password" id="pw-current" placeholder="••••••••"></div>
+        <div class="field"><label class="f-label">새 비밀번호</label><input class="f-input" type="password" id="pw-new" placeholder="••••••••"></div>
+        <div class="field"><label class="f-label">새 비밀번호 확인</label><input class="f-input" type="password" id="pw-confirm" placeholder="••••••••"></div>
+        <div class="f-hint" id="pw-msg" style="margin-top:4px"></div>
+        <button class="save-btn" onclick="changePassword()"><i class="ti ti-key"></i>변경</button>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+<div class="toast" id="toast"><i class="ti ti-check"></i><span id="toast-msg">저장되었습니다</span></div>
+
+<script>
+const SUPABASE_URL = 'https://ymjjzogihtqmpmohoarl.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inltamp6b2dpaHRxbXBtb2hvYXJsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIzODc4MzksImV4cCI6MjA5Nzk2MzgzOX0.6A5rxHhD5oje6-cQ5pMKEJYxtxFHWQQWLhDOpcYNffk';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const PW_KEY = 'younglae_admin_pw';
+const DEFAULT_PW = 'admin1234';
+function getPW() { return localStorage.getItem(PW_KEY) || DEFAULT_PW; }
+
+function v(id) { return document.getElementById(id).value.trim(); }
+function clr(...ids) { ids.forEach(id => { document.getElementById(id).value = ''; }); }
+function toggleForm(id) { document.getElementById(id).classList.toggle('open'); }
+function loading(on) { document.getElementById('loading').classList.toggle('show', on); }
+function storageUrl(bucket, path) { return `${SUPABASE_URL}/storage/v1/object/public/${bucket}/${path}`; }
+
+function toast(msg, isErr = false) {
+  const t = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = msg;
+  t.className = 'toast' + (isErr ? ' err' : '');
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function gotoPanel(id, el) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(i => i.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+  el.classList.add('active');
+}
+
+function doLogin() {
+  if (v('pw-input') === getPW()) {
+    document.getElementById('login-wrap').style.display = 'none';
+    document.getElementById('admin-wrap').classList.add('active');
+    initAdmin();
+  } else {
+    document.getElementById('login-error').style.display = 'block';
+  }
+}
+function doLogout() {
+  document.getElementById('admin-wrap').classList.remove('active');
+  document.getElementById('login-wrap').style.display = 'flex';
+  document.getElementById('pw-input').value = '';
+}
+
+async function initAdmin() {
+  loading(true);
+  try {
+    await Promise.all([loadProfile(), loadAlbums(), loadGuides(), loadShows(), loadLessons()]);
+    renderDashboard();
+  } catch(e) { toast('Supabase 연결 오류: ' + e.message, true); }
+  loading(false);
+}
+
+// PROFILE
+async function loadProfile() {
+  const { data, error } = await sb.from('profile').select('*').eq('id', 1).single();
+  if (error || !data) return;
+  window._profile = data;
+  document.getElementById('p-name').value       = data.name || '';
+  document.getElementById('p-identity').value   = data.identity || '';
+  document.getElementById('p-location').value   = data.location || '';
+  document.getElementById('p-headline1').value  = data.headline1 || '';
+  document.getElementById('p-headline2').value  = data.headline2 || '';
+  document.getElementById('p-bio').value         = data.bio || '';
+  document.getElementById('sns-instagram').value  = data.sns_instagram || '';
+  document.getElementById('sns-youtube').value    = data.sns_youtube || '';
+  document.getElementById('sns-soundcloud').value = data.sns_soundcloud || '';
+  document.getElementById('sns-spotify').value    = data.sns_spotify || '';
+  document.getElementById('les-philosophy').value = data.lesson_philosophy || '';
+  if (data.hero_image_url) {
+    document.getElementById('hero-current-img').src = data.hero_image_url;
+    document.getElementById('hero-current').style.display = 'block';
+  }
+}
+async function saveProfile() {
+  loading(true);
+  const { error } = await sb.from('profile').update({
+    name: v('p-name'), identity: v('p-identity'), location: v('p-location'),
+    headline1: v('p-headline1'), headline2: v('p-headline2'), bio: v('p-bio')
+  }).eq('id', 1);
+  loading(false);
+  error ? toast('저장 실패: ' + error.message, true) : toast('프로필이 저장되었습니다');
+  await loadProfile(); renderDashboard();
+}
+async function saveSNS() {
+  loading(true);
+  const { error } = await sb.from('profile').update({
+    sns_instagram: v('sns-instagram'), sns_youtube: v('sns-youtube'),
+    sns_soundcloud: v('sns-soundcloud'), sns_spotify: v('sns-spotify')
+  }).eq('id', 1);
+  loading(false);
+  error ? toast('저장 실패: ' + error.message, true) : toast('SNS 링크가 저장되었습니다');
+  await loadProfile(); renderDashboard();
+}
+async function uploadHeroImage(input) {
+  const file = input.files[0]; if (!file) return;
+  loading(true);
+  document.getElementById('hero-status').textContent = '업로드 중...';
+  const path = `hero/hero_${Date.now()}.${file.name.split('.').pop()}`;
+  const { error: upErr } = await sb.storage.from('images').upload(path, file, { upsert: true });
+  if (upErr) { loading(false); toast('업로드 실패: ' + upErr.message, true); return; }
+  const url = storageUrl('images', path);
+  const { error: dbErr } = await sb.from('profile').update({ hero_image_url: url }).eq('id', 1);
+  loading(false);
+  if (dbErr) { toast('DB 저장 실패', true); return; }
+  document.getElementById('hero-current-img').src = url;
+  document.getElementById('hero-current').style.display = 'block';
+  document.getElementById('hero-status').textContent = '✓ 업로드 완료';
+  toast('히어로 사진이 저장되었습니다');
+  await loadProfile(); renderDashboard();
+}
+
+// ALBUMS
+async function loadAlbums() {
+  const { data } = await sb.from('albums').select('*').order('sort_order');
+  window._albums = data || []; renderAlbums();
+}
+function renderAlbums() {
+  const el = document.getElementById('album-list');
+  if (!window._albums.length) { el.innerHTML = '<div class="empty-msg">등록된 음반이 없습니다</div>'; return; }
+  el.innerHTML = window._albums.map(a => `<div class="list-item">
+    ${a.cover_url ? `<img src="${a.cover_url}" style="width:40px;height:40px;border-radius:4px;object-fit:cover;flex-shrink:0">` : '<div style="width:40px;height:40px;border-radius:4px;background:#e8e2d8;flex-shrink:0"></div>'}
+    <div class="li-info"><div class="li-title">${a.name}</div><div class="li-sub">${a.artist} · ${a.type} · ${a.year} · <span style="color:var(--green)">${a.role}</span></div></div>
+    <div class="li-actions"><button class="li-btn del" onclick="delAlbum('${a.id}')"><i class="ti ti-trash"></i></button></div>
+  </div>`).join('');
+}
+function previewLocal(input, previewId) {
+  const file = input.files[0]; if (!file) return;
+  window._alCoverFile = file;
+  const r = new FileReader();
+  r.onload = e => { const img = document.getElementById(previewId); img.src = e.target.result; img.style.display = 'block'; };
+  r.readAsDataURL(file);
+}
+async function addAlbum() {
+  const name = v('al-name'); if (!name) { toast('음반명을 입력해 주세요', true); return; }
+  loading(true);
+  let cover_url = '';
+  if (window._alCoverFile) {
+    const path = `albums/${Date.now()}.${window._alCoverFile.name.split('.').pop()}`;
+    await sb.storage.from('images').upload(path, window._alCoverFile, { upsert: true });
+    cover_url = storageUrl('images', path);
+  }
+  const { error } = await sb.from('albums').insert({ name, artist: v('al-artist'), year: parseInt(v('al-year')) || new Date().getFullYear(), type: v('al-type'), role: v('al-role'), cover_url, sort_order: window._albums.length });
+  loading(false);
+  if (error) { toast('추가 실패: ' + error.message, true); return; }
+  clr('al-name','al-artist','al-year','al-role');
+  window._alCoverFile = null;
+  document.getElementById('al-cover-preview').style.display = 'none';
+  toggleForm('album-form');
+  await loadAlbums(); renderDashboard(); toast('음반이 추가되었습니다');
+}
+async function delAlbum(id) {
+  if (!confirm('삭제하시겠습니까?')) return;
+  loading(true); await sb.from('albums').delete().eq('id', id); loading(false);
+  await loadAlbums(); renderDashboard(); toast('삭제되었습니다');
+}
+
+// GUIDES
+async function loadGuides() {
+  const { data } = await sb.from('guides').select('*').order('sort_order');
+  window._guides = data || []; renderGuides();
+}
+function renderGuides() {
+  const el = document.getElementById('guide-list');
+  if (!window._guides.length) { el.innerHTML = '<div class="empty-msg">등록된 가이드 음원이 없습니다</div>'; return; }
+  el.innerHTML = window._guides.map(g => `<div class="list-item">
+    <div class="li-dot dot-green"></div>
+    <div class="li-info"><div class="li-title">${g.title}</div><div class="li-sub">${g.album_name} · ${g.tag} · ${g.duration}${g.audio_url ? ' · <span style="color:var(--green)">음원 있음</span>' : ''}</div></div>
+    <div class="li-actions"><button class="li-btn del" onclick="delGuide('${g.id}')"><i class="ti ti-trash"></i></button></div>
+  </div>`).join('');
+}
+function handleAudioSelect(input) {
+  const file = input.files[0]; if (!file) return;
+  window._audioFile = file;
+  document.getElementById('gd-audio-name').textContent = '선택됨: ' + file.name;
+}
+async function addGuide() {
+  const title = v('gd-title'); if (!title) { toast('곡 제목을 입력해 주세요', true); return; }
+  loading(true);
+  let audio_url = '';
+  if (window._audioFile) {
+    const path = `guides/${Date.now()}.${window._audioFile.name.split('.').pop()}`;
+    await sb.storage.from('audio').upload(path, window._audioFile, { upsert: true });
+    audio_url = storageUrl('audio', path);
+  }
+  const { error } = await sb.from('guides').insert({ title, album_name: v('gd-album'), tag: v('gd-tag'), duration: v('gd-dur'), audio_url, sort_order: window._guides.length });
+  loading(false);
+  if (error) { toast('추가 실패: ' + error.message, true); return; }
+  clr('gd-title','gd-album','gd-tag','gd-dur');
+  document.getElementById('gd-audio-name').textContent = '';
+  window._audioFile = null;
+  toggleForm('guide-form');
+  await loadGuides(); renderDashboard(); toast('가이드 음원이 추가되었습니다');
+}
+async function delGuide(id) {
+  if (!confirm('삭제하시겠습니까?')) return;
+  loading(true); await sb.from('guides').delete().eq('id', id); loading(false);
+  await loadGuides(); renderDashboard(); toast('삭제되었습니다');
+}
+
+// SHOWS
+async function loadShows() {
+  const { data } = await sb.from('shows').select('*').order('date');
+  window._shows = data || []; renderShows();
+}
+function renderShows() {
+  const el = document.getElementById('show-list');
+  if (!window._shows.length) { el.innerHTML = '<div class="empty-msg">등록된 공연이 없습니다</div>'; return; }
+  const lbl = { buy:'티켓 구매', free:'무료', soldout:'매진' };
+  const dot = { buy:'dot-green', free:'dot-amber', soldout:'dot-red' };
+  el.innerHTML = window._shows.map(s => `<div class="list-item">
+    <div class="li-dot ${dot[s.ticket_status]||'dot-green'}"></div>
+    <div class="li-info"><div class="li-title">${s.venue}</div><div class="li-sub">${s.date||''} · ${s.time} · ${s.location} · <span style="color:var(--green)">${lbl[s.ticket_status]||''}</span></div></div>
+    <div class="li-actions"><button class="li-btn del" onclick="delShow('${s.id}')"><i class="ti ti-trash"></i></button></div>
+  </div>`).join('');
+}
+async function addShow() {
+  const venue = v('sh-venue'); if (!venue) { toast('공연명을 입력해 주세요', true); return; }
+  loading(true);
+  const { error } = await sb.from('shows').insert({ venue, date: v('sh-date') || null, time: v('sh-time'), location: v('sh-loc'), tag: v('sh-tag'), ticket_status: v('sh-ticket'), ticket_link: v('sh-link') });
+  loading(false);
+  if (error) { toast('추가 실패: ' + error.message, true); return; }
+  clr('sh-venue','sh-date','sh-time','sh-loc','sh-tag','sh-link');
+  toggleForm('show-form');
+  await loadShows(); renderDashboard(); toast('공연이 추가되었습니다');
+}
+async function delShow(id) {
+  if (!confirm('삭제하시겠습니까?')) return;
+  loading(true); await sb.from('shows').delete().eq('id', id); loading(false);
+  await loadShows(); renderDashboard(); toast('삭제되었습니다');
+}
+
+// LESSONS
+async function loadLessons() {
+  const { data } = await sb.from('lessons').select('*').order('sort_order');
+  window._lessons = data || []; renderLessons();
+}
+async function saveLessonPhilosophy() {
+  loading(true);
+  const { error } = await sb.from('profile').update({ lesson_philosophy: v('les-philosophy') }).eq('id', 1);
+  loading(false);
+  error ? toast('저장 실패', true) : toast('레슨 철학이 저장되었습니다');
+}
+function renderLessons() {
+  const el = document.getElementById('lesson-courses');
+  if (!window._lessons.length) { el.innerHTML = '<div class="empty-msg">등록된 과정이 없습니다</div>'; return; }
+  el.innerHTML = window._lessons.map(l => `<div class="lesson-edit-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <div style="font-size:13px;font-weight:500">${l.name}${l.is_featured?'<span style="font-size:9px;background:var(--green);color:#fff;padding:2px 6px;border-radius:2px;margin-left:4px">인기</span>':''}</div>
+      <button class="li-btn del" onclick="delLesson('${l.id}')"><i class="ti ti-trash"></i></button>
+    </div>
+    <div class="f-row">
+      <div class="field"><label class="f-label">과정명</label><input class="f-input" value="${l.name}" onchange="updateLesson('${l.id}','name',this.value)"></div>
+      <div class="field"><label class="f-label">수업 시간</label><input class="f-input" value="${l.duration}" onchange="updateLesson('${l.id}','duration',this.value)"></div>
+      <div class="field"><label class="f-label">방식</label><input class="f-input" value="${l.method}" onchange="updateLesson('${l.id}','method',this.value)"></div>
+      <div class="field"><label class="f-label">레벨 태그</label><input class="f-input" value="${l.level_tags}" onchange="updateLesson('${l.id}','level_tags',this.value)"></div>
+    </div>
+    <div class="field"><label class="f-label">설명</label><textarea class="f-textarea" style="min-height:56px" onchange="updateLesson('${l.id}','description',this.value)">${l.description}</textarea></div>
+    <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--subtle);cursor:pointer;margin-top:6px">
+      <input type="checkbox" ${l.is_featured?'checked':''} onchange="updateLesson('${l.id}','is_featured',this.checked)"> 인기 과정으로 표시
+    </label>
+  </div>`).join('');
+}
+async function updateLesson(id, key, val) {
+  const { error } = await sb.from('lessons').update({ [key]: val }).eq('id', id);
+  if (!error) toast('저장되었습니다');
+}
+async function addLesson() {
+  const name = v('lc-name'); if (!name) { toast('과정명을 입력해 주세요', true); return; }
+  loading(true);
+  const { error } = await sb.from('lessons').insert({ name, description: v('lc-desc'), duration: v('lc-duration'), method: v('lc-method'), level_tags: v('lc-level'), is_featured: false, sort_order: window._lessons.length });
+  loading(false);
+  if (error) { toast('추가 실패: ' + error.message, true); return; }
+  clr('lc-name','lc-desc','lc-duration','lc-method','lc-level');
+  toggleForm('lesson-form');
+  await loadLessons(); renderDashboard(); toast('과정이 추가되었습니다');
+}
+async function delLesson(id) {
+  if (!confirm('삭제하시겠습니까?')) return;
+  loading(true); await sb.from('lessons').delete().eq('id', id); loading(false);
+  await loadLessons(); renderDashboard(); toast('삭제되었습니다');
+}
+
+// DASHBOARD
+function renderDashboard() {
+  document.getElementById('stat-music').textContent   = (window._albums||[]).length + (window._guides||[]).length;
+  document.getElementById('stat-shows').textContent   = (window._shows||[]).length;
+  document.getElementById('stat-lessons').textContent = (window._lessons||[]).length;
+  document.getElementById('stat-albums').textContent  = (window._albums||[]).length;
+  const p = window._profile || {};
+  const checks = [
+    { done: !!p.hero_image_url,           text: '히어로 사진 업로드' },
+    { done: (window._albums||[]).length>0, text: '첫 번째 음반 등록' },
+    { done: (window._shows||[]).length>0,  text: '공연 일정 추가' },
+    { done: !!p.sns_instagram,             text: 'SNS 링크 연결' },
+    { done: getPW() !== DEFAULT_PW,        text: '비밀번호 변경' }
+  ];
+  document.getElementById('checklist').innerHTML = checks.map(c => `
+    <div style="display:flex;align-items:center;gap:10px;font-size:13px;color:${c.done?'var(--subtle)':'var(--dark)'}">
+      <i class="ti ${c.done?'ti-circle-check':'ti-circle'}" style="font-size:16px;color:${c.done?'var(--green)':'#c0b8a8'}"></i>
+      <span style="${c.done?'text-decoration:line-through;opacity:.5':''}">${c.text}</span>
+    </div>`).join('');
+}
+
+// PASSWORD
+function changePassword() {
+  const cur = v('pw-current'), nw = v('pw-new'), cf = v('pw-confirm');
+  const msg = document.getElementById('pw-msg');
+  if (cur !== getPW())  { msg.style.color='#A32D2D'; msg.textContent='현재 비밀번호가 올바르지 않습니다.'; return; }
+  if (nw.length < 6)    { msg.style.color='#A32D2D'; msg.textContent='6자 이상 입력해 주세요.'; return; }
+  if (nw !== cf)         { msg.style.color='#A32D2D'; msg.textContent='새 비밀번호가 일치하지 않습니다.'; return; }
+  localStorage.setItem(PW_KEY, nw);
+  msg.style.color='var(--green)'; msg.textContent='비밀번호가 변경되었습니다.';
+  clr('pw-current','pw-new','pw-confirm');
+  renderDashboard();
+}
+</script>
+</body>
+</html>
